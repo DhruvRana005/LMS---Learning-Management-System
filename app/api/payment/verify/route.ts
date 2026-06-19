@@ -5,7 +5,7 @@ import Student from "@/models/Student";
 import Course from "@/models/Course";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { Resend } from "resend";
+import { sendEmail } from "@/lib/nodemailer";
 
 /**
  * PRODUCTION-GRADE PAYMENT VERIFICATION
@@ -15,9 +15,8 @@ import { Resend } from "resend";
 export const POST = withCatch(async (req: Request) => {
   const { razorpay_order_id, razorpay_payment_id, razorpay_signature, courseIds } = await req.json();
 
-  // 1. Lazy SDK Initialization (Prevents build failures)
-  const resendKey = process.env.RESEND_API_KEY || "";
-  const resend = resendKey ? new Resend(resendKey) : null;
+  // 1. Check if SMTP configuration is present
+  const smtpConfigured = !!(process.env.SMTP_USER && process.env.SMTP_PASS);
   
   // 1. Verify Payment Signature
   const secret = process.env.RAZORPAY_KEY_SECRET || "";
@@ -50,13 +49,18 @@ export const POST = withCatch(async (req: Request) => {
     enrolledAt: new Date(),
   }));
 
-  let updatedEnrollments = [...(student.enrolledCourses || [])];
+  let updatedEnrollments = (student.enrolledCourses || []).map((e: any) => {
+    if (typeof e === "string") {
+      return { courseId: e, enrolledAt: new Date() };
+    }
+    return {
+      courseId: e.courseId,
+      enrolledAt: e.enrolledAt || new Date()
+    };
+  });
   
   newEntries.forEach((newEntry: any) => {
-    const index = updatedEnrollments.findIndex((e: any) => {
-      const eId = typeof e === "string" ? e : e.courseId;
-      return eId === newEntry.courseId;
-    });
+    const index = updatedEnrollments.findIndex((e: any) => e.courseId === newEntry.courseId);
 
     if (index !== -1) {
       updatedEnrollments[index] = newEntry; // Refresh expiry
@@ -73,10 +77,9 @@ export const POST = withCatch(async (req: Request) => {
     const purchasedCourses = await Course.find({ _id: { $in: courseIds } }).lean();
     const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
 
-    if (resend) {
-      await resend.emails.send({
-        from: "LMS Architectural Hub <onboarding@resend.dev>",
-        to: [email],
+    if (smtpConfigured) {
+      await sendEmail({
+        to: email,
         subject: "Access Activated: Welcome to the Workspace!",
         html: `
           <div style="font-family: 'Inter', -apple-system, blinkmacsystemfont, 'segoe ui', roboto, oxygen, ubuntu, cantarell, 'fira sans', 'droid sans', 'helvetica neue', sans-serif; max-width: 600px; margin: 0 auto; padding: 60px 40px; color: #111; border: 1px solid #f3f4f6; border-radius: 40px; background: #fff; box-shadow: 0 40px 100px -20px rgba(0,0,0,0.05);">

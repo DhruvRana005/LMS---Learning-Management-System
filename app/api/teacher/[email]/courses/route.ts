@@ -10,8 +10,13 @@ export const GET = withCatch(async (req: Request, { params }: { params: Promise<
   const resolvedParams = await params;
   const emailDecoded = decodeURIComponent(resolvedParams.email);
 
+  const dbConn = mongoose.connection.db;
+  if (!dbConn) {
+    return apiError("Database connection is not fully initialized.", 500);
+  }
+
   // Use raw collection to avoid any model caching issues
-  const teacherRaw = await mongoose.connection.db
+  const teacherRaw = await dbConn
     .collection('teachers')
     .findOne({ email: emailDecoded });
 
@@ -25,7 +30,7 @@ export const GET = withCatch(async (req: Request, { params }: { params: Promise<
   if (teacherRaw.assignedCourseId) {
     try {
       const oid = new mongoose.Types.ObjectId(teacherRaw.assignedCourseId);
-      courseRaw = await mongoose.connection.db
+      courseRaw = await dbConn
         .collection('courses')
         .findOne({ _id: oid });
     } catch (_) {}
@@ -33,14 +38,14 @@ export const GET = withCatch(async (req: Request, { params }: { params: Promise<
 
   // Strategy 2: by instructor name (case-insensitive)
   if (!courseRaw && teacherRaw.name) {
-    courseRaw = await mongoose.connection.db
+    courseRaw = await dbConn
       .collection('courses')
       .findOne({ instructor: { $regex: new RegExp(teacherRaw.name.trim(), 'i') } });
   }
 
   // Strategy 3: first available course
   if (!courseRaw) {
-    courseRaw = await mongoose.connection.db
+    courseRaw = await dbConn
       .collection('courses')
       .findOne({});
   }
@@ -51,7 +56,7 @@ export const GET = withCatch(async (req: Request, { params }: { params: Promise<
 
   const courseIdStr = courseRaw._id.toString();
 
-  const realCount = await mongoose.connection.db
+  const realCount = await dbConn
     .collection('students')
     .countDocuments({
       $or: [

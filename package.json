@@ -14,16 +14,17 @@
     "mongoose": "^9.4.1",
     "next": "16.2.3",
     "next-auth": "^4.24.14",
+    "nodemailer": "^7.0.13",
     "razorpay": "^2.9.6",
     "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "resend": "^6.12.0"
+    "react-dom": "19.2.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/bcrypt": "^6.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
