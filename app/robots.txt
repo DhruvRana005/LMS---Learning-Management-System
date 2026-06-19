@@ -1,0 +1,12 @@
+import { MetadataRoute } from 'next';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: ['/admin/', '/teacher/', '/api/'],
+    },
+    sitemap: 'https://archhub.ebaaka.com/sitemap.xml',
+  }
+}
